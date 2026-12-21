@@ -23,13 +23,16 @@ export default function Home() {
     if (!eth) return setStatus("Buka halaman ini lewat browser aplikasi dompet.");
 
     setStatus("Menghubungkan dompet...");
-    const [creator] = await eth.request({ method: "eth_requestAccounts" });
+    const accounts = (await eth.request({ method: "eth_requestAccounts" })) as `0x${string}`[];
+    const creator = accounts[0];
+    if (!creator) return setStatus("Alamat dompet tidak ditemukan.");
+
     const wallet = createWalletClient({ account: creator, chain: base, transport: custom(eth) });
     const publicClient = createPublicClient({ chain: base, transport: http() });
 
     setStatus("Mengirim transaksi deploy...");
-    const clanker = new Clanker({ wallet, publicClient });
-    const res = await clanker.deploy({
+    const clanker = new Clanker({ wallet: wallet as any, publicClient: publicClient as any });
+    const res = await (clanker as any).deploy({
       name,
       symbol,
       image,
