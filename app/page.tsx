@@ -11,9 +11,7 @@ const WETH_BASE = "0x4200000000000000000000000000000000000006" as `0x${string}`;
 export default function Home() {
   const [name, setName] = useState("");
   const [symbol, setSymbol] = useState("");
-  const imageState = useState("ipfs://");
-  const image = imageState.at(0) ?? "ipfs://";
-  const setImage = imageState.at(1) as (v: string) => void;
+  const = useState("ipfs://");
   const [fee, setFee] = useState(3);
   const [status, setStatus] = useState("");
 
