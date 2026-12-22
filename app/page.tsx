@@ -7,13 +7,16 @@ import LaunchUI from "./ui";
 
 const PLATFORM = "0x4c296b0c89c817d82c7b560ec813c3964316eb7d" as `0x${string}`;
 const WETH = "0x4200000000000000000000000000000000000006" as `0x${string}`;
+const TOKENS_API = "https://" + "www.clanker.world/api/tokens";
 
 export default function Home() {
   const [account, setAccount] = useState<`0x${string}` | null>(null);
-  const [view, setView] = useState<"explore" | "create" | "claim">("explore");
+  const [view, setView] = useState<"explore" | "create" | "claim">("create");
   const [query, setQuery] = useState("");
   const [tokens, setTokens] = useState<any[]>([]);
-  const [form, setForm] = useState({ name: "", symbol: "", logoUrl: "ipfs://", fee: 3 });
+  const [form, setForm] = useState({ name: "", symbol: "", logoUrl: "", fee: 3 });
+  const [preview, setPreview] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [claim, setClaim] = useState({ token: "", recipient: PLATFORM as string });
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -24,6 +27,23 @@ export default function Home() {
       ...(addr && eth ? { wallet: createWalletClient({ account: addr, chain: base, transport: custom(eth) }) as any } : {}),
       publicClient: createPublicClient({ chain: base, transport: http() }) as any,
     }) as any;
+
+  async function onPickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPreview(URL.createObjectURL(file));
+    setUploading(true);
+    setStatus("Mengunggah foto ke IPFS...");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const json = await (await fetch("/api/upload", { method: "POST", body: fd })).json();
+      if (!json?.uri) return setStatus(json?.error ?? "Gagal unggah foto.");
+      setForm((f) => ({ ...f, logoUrl: json.uri }));
+      setStatus(`Logo siap: ${json.uri}`);
+    } catch { setStatus("Gagal unggah foto."); }
+    finally { setUploading(false); }
+  }
 
   async function connect() {
     const eth = getEth();
@@ -38,7 +58,7 @@ export default function Home() {
   async function reload() {
     try {
       const qs = new URLSearchParams({ limit: "12", ...(query.trim() ? { q: query.trim() } : {}) });
-      const data = await (await fetch(`https://clanker.world{qs}`)).json();
+      const data = await (await fetch(`${TOKENS_API}?${qs}`)).json();
       setTokens(Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : []);
     } catch { setTokens([]); }
   }
@@ -49,6 +69,7 @@ export default function Home() {
     e.preventDefault();
     const eth = getEth();
     if (!eth) return setStatus("Buka lewat browser aplikasi dompet.");
+    if (!form.logoUrl) return setStatus("Pilih foto logo dulu.");
     setBusy(true);
     try {
       const creator = account ?? (await connect());
@@ -62,6 +83,7 @@ export default function Home() {
   }
 
   async function onCheck() {
+    if (!claim.token.trim().startsWith("0x")) return setStatus("Isi alamat kontrak token (0x...) dulu.");
     setBusy(true);
     try {
       const amt: bigint = await sdk().availableRewards({ token: claim.token.trim() as `0x${string}`, rewardRecipient: claim.recipient.trim() as `0x${string}` });
@@ -74,6 +96,7 @@ export default function Home() {
     e.preventDefault();
     const eth = getEth();
     if (!eth) return setStatus("Buka lewat browser aplikasi dompet.");
+    if (!claim.token.trim().startsWith("0x")) return setStatus("Isi alamat kontrak token (0x...) dulu.");
     setBusy(true);
     try {
       const caller = account ?? (await connect());
@@ -84,5 +107,5 @@ export default function Home() {
     finally { setBusy(false); }
   }
 
-  return <LaunchUI account={account} view={view} setView={setView} query={query} setQuery={setQuery} tokens={tokens} reload={reload} pickToken={(a: string) => { setClaim((c) => ({ ...c, token: a })); setView("claim"); }} form={form} setForm={setForm} claim={claim} setClaim={setClaim} status={status} busy={busy} connect={connect} onDeploy={onDeploy} onCheck={onCheck} onClaim={onClaim} />;
+  return <LaunchUI account={account} view={view} setView={setView} query={query} setQuery={setQuery} tokens={tokens} reload={reload} pickToken={(a: string) => { setClaim((c) => ({ ...c, token: a })); setView("claim"); }} form={form} setForm={setForm} preview={preview} uploading={uploading} onPickPhoto={onPickPhoto} claim={claim} setClaim={setClaim} status={status} busy={busy} connect={connect} onDeploy={onDeploy} onCheck={onCheck} onClaim={onClaim} />;
 }
