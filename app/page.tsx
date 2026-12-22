@@ -13,9 +13,11 @@ export default function Home() {
   const [view, setView] = useState<"explore" | "create" | "claim">("create");
   const [query, setQuery] = useState("");
   const [tokens, setTokens] = useState<any[]>([]);
-  const [form, setForm] = useState({ name: "", symbol: "", logoUrl: "", fee: 3 });
+  const [form, setForm] = useState({ name: "", symbol: "", logoUrl: "", fee: 3, devBuy: "" });
   const [preview, setPreview] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [deployed, setDeployed] = useState("");
+  const [copied, setCopied] = useState(false);
   const [claim, setClaim] = useState({ token: "", recipient: PLATFORM as string });
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -64,12 +66,23 @@ export default function Home() {
 
   useEffect(() => { reload(); }, []);
 
+  async function onCopy() {
+    if (!deployed) return;
+    try {
+      await navigator.clipboard.writeText(deployed);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch { setStatus(`Salin manual: ${deployed}`); }
+  }
+
   async function onDeploy(e: React.FormEvent) {
     e.preventDefault();
     const eth = getEth();
     if (!eth) return setStatus("Buka lewat browser aplikasi dompet.");
     if (!form.logoUrl || form.logoUrl === "ipfs://") return setStatus("Pilih foto logo dari galeri dulu.");
+    const buyEth = Number(form.devBuy);
     setBusy(true);
+    setDeployed("");
     try {
       const creator = account ?? (await connect());
       if (!creator) return;
@@ -80,6 +93,7 @@ export default function Home() {
         pool: { pairedToken: "WETH" },
         buyFee: form.fee,
         sellFee: form.fee,
+        ...(buyEth > 0 ? { devBuy: { ethAmount: form.devBuy.trim() } } : {}),
         rewards: {
           recipients: [
             { admin: creator, recipient: creator, bps: 8000 },
@@ -90,8 +104,9 @@ export default function Home() {
       if (res?.error) return setStatus(`Gagal: ${res.error.message ?? String(res.error)}`);
       const rc = await res.waitForTransaction();
       if (rc?.error) return setStatus(`Gagal: ${rc.error.message ?? String(rc.error)}`);
+      setDeployed(rc.address);
       setClaim((c) => ({ ...c, token: rc.address }));
-      setStatus(`Berhasil! Token: ${rc.address}`);
+      setStatus("Token berhasil diluncurkan.");
     } catch (err: any) { setStatus(`Gagal: ${err?.shortMessage ?? err?.message ?? String(err)}`); }
     finally { setBusy(false); }
   }
@@ -122,5 +137,5 @@ export default function Home() {
     finally { setBusy(false); }
   }
 
-  return <LaunchUI account={account} view={view} setView={setView} query={query} setQuery={setQuery} tokens={tokens} reload={reload} pickToken={(a: string) => { setClaim((c) => ({ ...c, token: a })); setView("claim"); }} form={form} setForm={setForm} preview={preview} uploading={uploading} onPickPhoto={onPickPhoto} claim={claim} setClaim={setClaim} status={status} busy={busy} connect={connect} onDeploy={onDeploy} onCheck={onCheck} onClaim={onClaim} />;
+  return <LaunchUI account={account} view={view} setView={setView} query={query} setQuery={setQuery} tokens={tokens} reload={reload} pickToken={(a: string) => { setClaim((c) => ({ ...c, token: a })); setView("claim"); }} form={form} setForm={setForm} preview={preview} uploading={uploading} onPickPhoto={onPickPhoto} deployed={deployed} copied={copied} onCopy={onCopy} claim={claim} setClaim={setClaim} status={status} busy={busy} connect={connect} onDeploy={onDeploy} onCheck={onCheck} onClaim={onClaim} />;
 }
