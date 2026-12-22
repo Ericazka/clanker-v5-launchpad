@@ -1,13 +1,15 @@
 "use client";
+const BRAND = "NusaLaunch v5";
+const TOKEN_PAGE = "https://" + "www.clanker.world/clanker/";
 const box = { width: "100%", boxSizing: "border-box" as const, padding: 11, borderRadius: 9, border: "1px solid #262936", background: "#0d0f14", color: "#f5f7fa" };
-const btn = (bg: string, color = "#fff") => ({ padding: "10px 12px", borderRadius: 9, border: "none", background: bg, color, fontWeight: 700, cursor: "pointer" });
+const btn = (bg: string, color = "#fff") => ({ padding: "10px 12px", borderRadius: 9, border: "none", background: bg, color, fontWeight: 700, cursor: "pointer", textAlign: "center" as const, textDecoration: "none", fontSize: 13 });
 const short = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`;
 
 export default function LaunchUI(p: any) {
   return (
     <main style={{ background: "#090a0f", color: "#f5f7fa", minHeight: "100vh", padding: 14, borderRadius: 14 }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-        <strong>● BaseLaunch v5</strong>
+        <strong>● {BRAND}</strong>
         <button type="button" onClick={p.connect} style={btn(p.account ? "#12291f" : "#1f2432", p.account ? "#4ade80" : "#fff")}>{p.account ? short(p.account) : "Connect"}</button>
       </header>
       <p style={{ fontSize: 12, color: "#98a2b3", margin: "0 0 10px" }}>Clanker v5 • WETH Base • Kreator 80% / Platform 20%</p>
@@ -43,6 +45,7 @@ export default function LaunchUI(p: any) {
           <input style={box} placeholder="Nama token" value={p.form.name} onChange={(e) => p.setForm({ ...p.form, name: e.target.value })} required />
           <input style={box} placeholder="Simbol (mis. NSR)" value={p.form.symbol} onChange={(e) => p.setForm({ ...p.form, symbol: e.target.value })} required />
           <input style={box} type="number" min={1} max={10} placeholder="Pajak % (1-10)" value={p.form.fee} onChange={(e) => p.setForm({ ...p.form, fee: Math.min(10, Math.max(1, Number(e.target.value) || 1)) })} />
+          <input style={box} type="number" step="any" min="0" placeholder="Dev buy awal ETH (opsional, mis. 0.01)" value={p.form.devBuy} onChange={(e) => p.setForm({ ...p.form, devBuy: e.target.value })} />
           <button type="submit" disabled={p.busy || p.uploading} style={btn("#7c5cff")}>{p.busy ? "Memproses..." : "Deploy Clanker v5"}</button>
         </form>
       )}
@@ -55,6 +58,15 @@ export default function LaunchUI(p: any) {
             <button type="submit" disabled={p.busy} style={btn("#22c55e", "#052e16")}>Klaim WETH</button>
           </div>
         </form>
+      )}
+      {p.deployed && (
+        <div style={{ marginTop: 10, padding: 10, borderRadius: 10, background: "#12151e", display: "grid", gap: 8 }}>
+          <span style={{ fontSize: 12, wordBreak: "break-all" }}>{p.deployed}</span>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <button type="button" onClick={p.onCopy} style={btn("#1f2432")}>{p.copied ? "Tersalin" : "Salin Alamat"}</button>
+            <a href={`${TOKEN_PAGE}${p.deployed}`} target="_blank" rel="noreferrer" style={btn("#2563eb")}>Buka Clanker</a>
+          </div>
+        </div>
       )}
       {p.status && <p style={{ fontSize: 12, wordBreak: "break-all", marginTop: 10 }}>{p.status}</p>}
     </main>
