@@ -1,86 +1,88 @@
 "use client";
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Clanker } from "clanker-sdk/v5";
-import { createPublicClient, createWalletClient, custom, http } from "viem";
+import { createPublicClient, createWalletClient, custom, formatEther, http } from "viem";
 import { base } from "viem/chains";
+import LaunchUI from "./ui";
 
-const DOMPET_PLATFORM = "0x4c296b0c89c817d82c7b560ec813c3964316eb7d" as `0x${string}`;
-const WETH_BASE = "0x4200000000000000000000000000000000000006" as `0x${string}`;
+const PLATFORM = "0x4c296b0c89c817d82c7b560ec813c3964316eb7d" as `0x${string}`;
+const WETH = "0x4200000000000000000000000000000000000006" as `0x${string}`;
 
 export default function Home() {
-  const [form, setForm] = useState({
-    name: "",
-    symbol: "",
-    logoUrl: "ipfs://",
-    fee: 3,
-  });
+  const [account, setAccount] = useState<`0x${string}` | null>(null);
+  const [view, setView] = useState<"explore" | "create" | "claim">("explore");
+  const [query, setQuery] = useState("");
+  const [tokens, setTokens] = useState<any[]>([]);
+  const [form, setForm] = useState({ name: "", symbol: "", logoUrl: "ipfs://", fee: 3 });
+  const [claim, setClaim] = useState({ token: "", recipient: PLATFORM as string });
   const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  async function deployToken(e: React.FormEvent) {
-    e.preventDefault();
-    const eth = (window as unknown as { ethereum?: Parameters<typeof custom>[0] }).ethereum;
-    if (!eth) return setStatus("Buka halaman ini lewat browser aplikasi dompet.");
+  const getEth = () => (window as unknown as { ethereum?: Parameters<typeof custom>[0] }).ethereum;
+  const sdk = (addr?: `0x${string}`, eth?: Parameters<typeof custom>[0]) =>
+    new Clanker({
+      ...(addr && eth ? { wallet: createWalletClient({ account: addr, chain: base, transport: custom(eth) }) as any } : {}),
+      publicClient: createPublicClient({ chain: base, transport: http() }) as any,
+    }) as any;
 
-    setStatus("Menghubungkan dompet...");
-    const accounts = (await eth.request({ method: "eth_requestAccounts" })) as `0x${string}`[];
-    const creator = accounts[0];
-    if (!creator) return setStatus("Alamat dompet tidak ditemukan.");
-
-    const wallet = createWalletClient({ account: creator, chain: base, transport: custom(eth) });
-    const publicClient = createPublicClient({ chain: base, transport: http() });
-
-    setStatus("Mengirim transaksi deploy...");
-    const clanker = new Clanker({ wallet: wallet as any, publicClient: publicClient as any });
-    const res = await (clanker as any).deploy({
-      name: form.name,
-      symbol: form.symbol,
-      image: form.logoUrl,
-      pair: WETH_BASE,
-      buyFee: form.fee,
-      sellFee: form.fee,
-      rewards: [
-        { admin: creator, recipient: creator, bps: 8000 },
-        { admin: DOMPET_PLATFORM, recipient: DOMPET_PLATFORM, bps: 2000 },
-      ],
-    });
-    const receipt = await res.waitForTransaction();
-    setStatus(`Berhasil! Token: ${receipt.address}`);
+  async function connect() {
+    const eth = getEth();
+    if (!eth) return setStatus("Buka lewat browser aplikasi dompet."), null;
+    try { await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x2105" }] }); } catch {}
+    const [addr] = (await eth.request({ method: "eth_requestAccounts" })) as `0x${string}`[];
+    setAccount(addr ?? null);
+    if (addr) setStatus(`Terhubung: ${addr}`);
+    return addr ?? null;
   }
 
-  return (
-    <main>
-      <h1>Deploy Token Clanker v5</h1>
-      <p>Pasangan: WETH (Base) | Bagi hasil sisa pajak: 80% kreator, 20% platform.</p>
-      <form onSubmit={deployToken} style={{ display: "grid", gap: 10 }}>
-        <input
-          placeholder="Nama token"
-          value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
-          required
-        />
-        <input
-          placeholder="Simbol (mis. NSR)"
-          value={form.symbol}
-          onChange={(e) => setForm({ ...form, symbol: e.target.value })}
-          required
-        />
-        <input
-          placeholder="URI logo (ipfs://... atau https://...)"
-          value={form.logoUrl}
-          onChange={(e) => setForm({ ...form, logoUrl: e.target.value })}
-          required
-        />
-        <input
-          type="number"
-          min={1}
-          max={10}
-          value={form.fee}
-          onChange={(e) => setForm({ ...form, fee: Number(e.target.value) })}
-        />
-        <button type="submit">Deploy Token</button>
-      </form>
-      <p>{status}</p>
-    </main>
-  );
+  async function reload() {
+    try {
+      const qs = new URLSearchParams({ limit: "12", ...(query.trim() ? { q: query.trim() } : {}) });
+      const data = await (await fetch(`https://clanker.world{qs}`)).json();
+      setTokens(Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : []);
+    } catch { setTokens([]); }
+  }
+
+  useEffect(() => { reload(); }, []);
+
+  async function onDeploy(e: React.FormEvent) {
+    e.preventDefault();
+    const eth = getEth();
+    if (!eth) return setStatus("Buka lewat browser aplikasi dompet.");
+    setBusy(true);
+    try {
+      const creator = account ?? (await connect());
+      if (!creator) return;
+      const res = await sdk(creator, eth).deploy({ name: form.name, symbol: form.symbol, image: form.logoUrl, pair: WETH, buyFee: form.fee, sellFee: form.fee, rewards: [{ admin: creator, recipient: creator, bps: 8000 }, { admin: PLATFORM, recipient: PLATFORM, bps: 2000 }] });
+      const rc = await res.waitForTransaction();
+      setClaim((c) => ({ ...c, token: rc.address }));
+      setStatus(`Berhasil! Token: ${rc.address}`);
+    } catch (err: any) { setStatus(`Gagal: ${err?.shortMessage ?? err?.message ?? String(err)}`); }
+    finally { setBusy(false); }
+  }
+
+  async function onCheck() {
+    setBusy(true);
+    try {
+      const amt: bigint = await sdk().availableRewards({ token: claim.token.trim() as `0x${string}`, rewardRecipient: claim.recipient.trim() as `0x${string}` });
+      setStatus(`Saldo tersedia: ${formatEther(amt)} WETH`);
+    } catch (err: any) { setStatus(`Gagal cek: ${err?.shortMessage ?? err?.message ?? String(err)}`); }
+    finally { setBusy(false); }
+  }
+
+  async function onClaim(e: React.FormEvent) {
+    e.preventDefault();
+    const eth = getEth();
+    if (!eth) return setStatus("Buka lewat browser aplikasi dompet.");
+    setBusy(true);
+    try {
+      const caller = account ?? (await connect());
+      if (!caller) return;
+      const out = await sdk(caller, eth).claimRewards({ token: claim.token.trim() as `0x${string}`, rewardRecipient: claim.recipient.trim() as `0x${string}` });
+      setStatus(`Klaim berhasil! Tx: ${out.txHash}`);
+    } catch (err: any) { setStatus(`Gagal klaim: ${err?.shortMessage ?? err?.message ?? String(err)}`); }
+    finally { setBusy(false); }
+  }
+
+  return <LaunchUI account={account} view={view} setView={setView} query={query} setQuery={setQuery} tokens={tokens} reload={reload} pickToken={(a: string) => { setClaim((c) => ({ ...c, token: a })); setView("claim"); }} form={form} setForm={setForm} claim={claim} setClaim={setClaim} status={status} busy={busy} connect={connect} onDeploy={onDeploy} onCheck={onCheck} onClaim={onClaim} />;
 }
