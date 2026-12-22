@@ -37,12 +37,11 @@ export default function LaunchUI(p: any) {
         <form onSubmit={p.onDeploy} style={{ display: "grid", gap: 9, background: "#12151e", padding: 12, borderRadius: 12 }}>
           <label style={{ ...box, display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
             {p.preview && <img src={p.preview} alt="logo" style={{ width: 40, height: 40, borderRadius: 8, objectFit: "cover" }} />}
-            <span style={{ fontSize: 13 }}>{p.uploading ? "Mengunggah foto..." : "Pilih Foto dari Galeri HP"}</span>
+            <span style={{ fontSize: 13 }}>{p.uploading ? "Mengunggah foto..." : p.form.logoUrl ? "Foto siap (ketuk untuk ganti)" : "Pilih Foto dari Galeri HP"}</span>
             <input type="file" accept="image/*" onChange={p.onPickPhoto} style={{ display: "none" }} />
           </label>
           <input style={box} placeholder="Nama token" value={p.form.name} onChange={(e) => p.setForm({ ...p.form, name: e.target.value })} required />
           <input style={box} placeholder="Simbol (mis. NSR)" value={p.form.symbol} onChange={(e) => p.setForm({ ...p.form, symbol: e.target.value })} required />
-          <input style={box} placeholder="URI logo (otomatis terisi setelah pilih foto)" value={p.form.logoUrl} onChange={(e) => p.setForm({ ...p.form, logoUrl: e.target.value })} required />
           <input style={box} type="number" min={1} max={10} placeholder="Pajak % (1-10)" value={p.form.fee} onChange={(e) => p.setForm({ ...p.form, fee: Math.min(10, Math.max(1, Number(e.target.value) || 1)) })} />
           <button type="submit" disabled={p.busy || p.uploading} style={btn("#7c5cff")}>{p.busy ? "Memproses..." : "Deploy Clanker v5"}</button>
         </form>
