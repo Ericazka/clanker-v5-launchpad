@@ -6,7 +6,6 @@ import { base } from "viem/chains";
 import LaunchUI from "./ui";
 
 const PLATFORM = "0x4c296b0c89c817d82c7b560ec813c3964316eb7d" as `0x${string}`;
-const WETH = "0x4200000000000000000000000000000000000006" as `0x${string}`;
 const TOKENS_API = "https://" + "www.clanker.world/api/tokens";
 
 export default function Home() {
@@ -40,7 +39,7 @@ export default function Home() {
       const json = await (await fetch("/api/upload", { method: "POST", body: fd })).json();
       if (!json?.uri) return setStatus(json?.error ?? "Gagal unggah foto.");
       setForm((f) => ({ ...f, logoUrl: json.uri }));
-      setStatus(`Logo siap: ${json.uri}`);
+      setStatus("Logo siap diunggah.");
     } catch { setStatus("Gagal unggah foto."); }
     finally { setUploading(false); }
   }
@@ -69,13 +68,28 @@ export default function Home() {
     e.preventDefault();
     const eth = getEth();
     if (!eth) return setStatus("Buka lewat browser aplikasi dompet.");
-    if (!form.logoUrl) return setStatus("Pilih foto logo dulu.");
+    if (!form.logoUrl || form.logoUrl === "ipfs://") return setStatus("Pilih foto logo dari galeri dulu.");
     setBusy(true);
     try {
       const creator = account ?? (await connect());
       if (!creator) return;
-      const res = await sdk(creator, eth).deploy({ name: form.name, symbol: form.symbol, image: form.logoUrl, pair: WETH, buyFee: form.fee, sellFee: form.fee, rewards: [{ admin: creator, recipient: creator, bps: 8000 }, { admin: PLATFORM, recipient: PLATFORM, bps: 2000 }] });
+      const res = await sdk(creator, eth).deploy({
+        name: form.name,
+        symbol: form.symbol,
+        image: form.logoUrl,
+        pool: { pairedToken: "WETH" },
+        buyFee: form.fee,
+        sellFee: form.fee,
+        rewards: {
+          recipients: [
+            { admin: creator, recipient: creator, bps: 8000 },
+            { admin: PLATFORM, recipient: PLATFORM, bps: 2000 },
+          ],
+        },
+      });
+      if (res?.error) return setStatus(`Gagal: ${res.error.message ?? String(res.error)}`);
       const rc = await res.waitForTransaction();
+      if (rc?.error) return setStatus(`Gagal: ${rc.error.message ?? String(rc.error)}`);
       setClaim((c) => ({ ...c, token: rc.address }));
       setStatus(`Berhasil! Token: ${rc.address}`);
     } catch (err: any) { setStatus(`Gagal: ${err?.shortMessage ?? err?.message ?? String(err)}`); }
@@ -102,6 +116,7 @@ export default function Home() {
       const caller = account ?? (await connect());
       if (!caller) return;
       const out = await sdk(caller, eth).claimRewards({ token: claim.token.trim() as `0x${string}`, rewardRecipient: claim.recipient.trim() as `0x${string}` });
+      if (out?.error) return setStatus(`Gagal klaim: ${out.error.message ?? String(out.error)}`);
       setStatus(`Klaim berhasil! Tx: ${out.txHash}`);
     } catch (err: any) { setStatus(`Gagal klaim: ${err?.shortMessage ?? err?.message ?? String(err)}`); }
     finally { setBusy(false); }
