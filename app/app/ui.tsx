@@ -1,0 +1,58 @@
+"use client";
+const box = { width: "100%", boxSizing: "border-box" as const, padding: 11, borderRadius: 9, border: "1px solid #262936", background: "#0d0f14", color: "#f5f7fa" };
+const btn = (bg: string, color = "#fff") => ({ padding: "10px 12px", borderRadius: 9, border: "none", background: bg, color, fontWeight: 700, cursor: "pointer" });
+const short = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`;
+
+export default function LaunchUI(p: any) {
+  return (
+    <main style={{ background: "#090a0f", color: "#f5f7fa", minHeight: "100vh", padding: 14, borderRadius: 14 }}>
+      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+        <strong>● BaseLaunch v5</strong>
+        <button type="button" onClick={p.connect} style={btn(p.account ? "#12291f" : "#1f2432", p.account ? "#4ade80" : "#fff")}>{p.account ? short(p.account) : "Connect"}</button>
+      </header>
+      <p style={{ fontSize: 12, color: "#98a2b3", margin: "0 0 10px" }}>Clanker v5 • WETH Base • Kreator 80% / Platform 20%</p>
+      <nav style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 12 }}>
+        {(["explore", "create", "claim"] as const).map((k) => (
+          <button key={k} type="button" onClick={() => p.setView(k)} style={btn(p.view === k ? "#7c5cff" : "#151823")}>{k === "claim" ? "Rewards" : k === "create" ? "Create" : "Explore"}</button>
+        ))}
+      </nav>
+      {p.view === "explore" && (
+        <div style={{ display: "grid", gap: 8 }}>
+          <div style={{ display: "flex", gap: 6 }}>
+            <input style={box} placeholder="Cari token atau 0x..." value={p.query} onChange={(e) => p.setQuery(e.target.value)} />
+            <button type="button" onClick={p.reload} style={btn("#1f2432")}>Cari</button>
+          </div>
+          {p.tokens.map((t: any, i: number) => {
+            const addr = t?.contract_address ?? t?.address ?? "";
+            return (
+              <div key={addr || i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#12151e", padding: 10, borderRadius: 10 }}>
+                <span style={{ fontSize: 13 }}>{t?.name ?? "Token"} ({t?.symbol ?? ""})</span>
+                {addr && <button type="button" onClick={() => p.pickToken(addr)} style={btn("#1f2432")}>Rewards</button>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {p.view === "create" && (
+        <form onSubmit={p.onDeploy} style={{ display: "grid", gap: 9, background: "#12151e", padding: 12, borderRadius: 12 }}>
+          <input style={box} placeholder="Nama token" value={p.form.name} onChange={(e) => p.setForm({ ...p.form, name: e.target.value })} required />
+          <input style={box} placeholder="Simbol (mis. NSR)" value={p.form.symbol} onChange={(e) => p.setForm({ ...p.form, symbol: e.target.value })} required />
+          <input style={box} placeholder="URI logo (ipfs:// atau https://)" value={p.form.logoUrl} onChange={(e) => p.setForm({ ...p.form, logoUrl: e.target.value })} required />
+          <input style={box} type="number" min={1} max={10} value={p.form.fee} onChange={(e) => p.setForm({ ...p.form, fee: Number(e.target.value) })} />
+          <button type="submit" disabled={p.busy} style={btn("#7c5cff")}>{p.busy ? "Memproses..." : "Deploy Clanker v5"}</button>
+        </form>
+      )}
+      {p.view === "claim" && (
+        <form onSubmit={p.onClaim} style={{ display: "grid", gap: 9, background: "#12151e", padding: 12, borderRadius: 12 }}>
+          <input style={box} placeholder="Alamat token v5 (0x...)" value={p.claim.token} onChange={(e) => p.setClaim({ ...p.claim, token: e.target.value })} required />
+          <input style={box} placeholder="Alamat penerima (0x...)" value={p.claim.recipient} onChange={(e) => p.setClaim({ ...p.claim, recipient: e.target.value })} required />
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <button type="button" disabled={p.busy} onClick={p.onCheck} style={btn("#1f2432")}>Cek Saldo</button>
+            <button type="submit" disabled={p.busy} style={btn("#22c55e", "#052e16")}>Klaim WETH</button>
+          </div>
+        </form>
+      )}
+      {p.status && <p style={{ fontSize: 12, wordBreak: "break-all", marginTop: 10 }}>{p.status}</p>}
+    </main>
+  );
+}
