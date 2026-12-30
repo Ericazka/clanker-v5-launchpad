@@ -1,5 +1,5 @@
 import { defineChain, type Chain } from "viem";
-import { base, bsc, ink, monad, xLayer } from "viem/chains";
+import { base, bsc, monad, xLayer } from "viem/chains";
 import { elysium } from "clanker-sdk";
 
 export const robinhoodChain = defineChain({
@@ -43,7 +43,6 @@ export const SUPPORTED_CHAINS: {
   { key: "bsc", label: "BNB Chain", quoteLabel: "BNB", chain: bsc },
   { key: "monad", label: "Monad", quoteLabel: "MON", chain: monad },
   { key: "xlayer", label: "X Layer", quoteLabel: "OKB", chain: xLayer },
-  { key: "ink", label: "Ink", quoteLabel: "ETH", chain: ink },
   { key: "arc", label: "Arc", quoteLabel: "USDC", chain: arcChain },
   { key: "elysium", label: "Elysium", quoteLabel: "HYPE", chain: elysiumWithRpc },
   { key: "robinhood", label: "Robinhood Chain", quoteLabel: "ETH", chain: robinhoodChain },
