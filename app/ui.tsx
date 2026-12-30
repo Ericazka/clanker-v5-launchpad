@@ -8,6 +8,7 @@ const btn = (bg: string, color = "#fff") => ({ padding: "10px 12px", borderRadiu
 const short = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`;
 
 export default function LaunchUI(p: any) {
+  const activeKey = p.chainKey ?? "base";
   const chainLabel = p.selectedChain?.label ?? "Base";
   const quoteLabel = p.selectedChain?.quoteLabel ?? "WETH Base";
 
@@ -17,19 +18,27 @@ export default function LaunchUI(p: any) {
         <strong>● {BRAND}</strong>
         <button type="button" onClick={p.connect} style={btn(p.account ? "#12291f" : "#1f2432", p.account ? "#4ade80" : "#fff")}>{p.account ? short(p.account) : "Connect"}</button>
       </header>
-      <p style={{ fontSize: 12, color: "#98a2b3", margin: "0 0 10px" }}>Clanker v5 • {quoteLabel} • Kreator 80% / Platform 20%</p>
-      <select
-        style={{ ...box, marginBottom: 10 }}
-        value={p.chainKey ?? "base"}
-        onChange={(e) => p.setChainKey?.(e.target.value)}
-        aria-label="Pilih jaringan"
-      >
-        {SUPPORTED_CHAINS.map((c) => (
-          <option key={c.key} value={c.key}>
-            {c.label} ({c.quoteLabel})
-          </option>
-        ))}
-      </select>
+      <p style={{ fontSize: 12, color: "#98a2b3", margin: "0 0 10px" }}>Clanker v5 • {chainLabel} ({quoteLabel}) • Kreator 80% / Platform 20%</p>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginBottom: 12 }}>
+        {SUPPORTED_CHAINS.map((c) => {
+          const active = activeKey === c.key;
+          return (
+            <button
+              key={c.key}
+              type="button"
+              onClick={() => p.onSelectChain?.(c.key)}
+              style={{
+                ...btn(active ? "#2b215a" : "#151823", active ? "#e9d5ff" : "#cbd5e1"),
+                border: active ? "1px solid #7c5cff" : "1px solid #262936",
+                fontSize: 12,
+                padding: "9px 8px",
+              }}
+            >
+              {c.label}
+            </button>
+          );
+        })}
+      </div>
       <nav style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 12 }}>
         {(["explore", "create", "claim"] as const).map((k) => (
           <button key={k} type="button" onClick={() => p.setView(k)} style={btn(p.view === k ? "#7c5cff" : "#151823")}>{k === "claim" ? "Rewards" : k === "create" ? "Create" : "Explore"}</button>
@@ -72,7 +81,7 @@ export default function LaunchUI(p: any) {
           <input style={box} placeholder="Link X / Twitter atau @username (opsional)" value={p.form.twitter ?? ""} onChange={(e) => p.setForm({ ...p.form, twitter: e.target.value })} />
           <input style={box} placeholder="Link Telegram atau @grup (opsional)" value={p.form.telegram ?? ""} onChange={(e) => p.setForm({ ...p.form, telegram: e.target.value })} />
           <input style={box} type="number" min={1} max={10} placeholder="Pajak % (1-10)" value={p.form.fee} onChange={(e) => p.setForm({ ...p.form, fee: Math.min(10, Math.max(1, Number(e.target.value) || 1)) })} />
-          <input style={box} type="number" step="any" min="0" placeholder="Dev buy awal ETH (opsional, mis. 0.01)" value={p.form.devBuy} onChange={(e) => p.setForm({ ...p.form, devBuy: e.target.value })} />
+          <input style={box} type="number" step="any" min="0" placeholder={`Dev buy awal ${quoteLabel} (opsional, mis. 0.01)`} value={p.form.devBuy} onChange={(e) => p.setForm({ ...p.form, devBuy: e.target.value })} />
           <button type="submit" disabled={p.busy || p.uploading} style={btn("#7c5cff")}>{p.busy ? "Memproses..." : `Deploy di ${chainLabel}`}</button>
         </form>
       )}
