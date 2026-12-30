@@ -1,4 +1,6 @@
 "use client";
+import { SUPPORTED_CHAINS } from "./chains";
+
 const BRAND = "NusaLaunch v5";
 const TOKEN_PAGE = "https://" + "www.clanker.world/clanker/";
 const box = { width: "100%", boxSizing: "border-box" as const, padding: 11, borderRadius: 9, border: "1px solid #262936", background: "#0d0f14", color: "#f5f7fa" };
@@ -6,13 +8,28 @@ const btn = (bg: string, color = "#fff") => ({ padding: "10px 12px", borderRadiu
 const short = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`;
 
 export default function LaunchUI(p: any) {
+  const chainLabel = p.selectedChain?.label ?? "Base";
+  const quoteLabel = p.selectedChain?.quoteLabel ?? "WETH Base";
+
   return (
     <main style={{ background: "#090a0f", color: "#f5f7fa", minHeight: "100vh", padding: 14, borderRadius: 14 }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
         <strong>● {BRAND}</strong>
         <button type="button" onClick={p.connect} style={btn(p.account ? "#12291f" : "#1f2432", p.account ? "#4ade80" : "#fff")}>{p.account ? short(p.account) : "Connect"}</button>
       </header>
-      <p style={{ fontSize: 12, color: "#98a2b3", margin: "0 0 10px" }}>Clanker v5 • WETH Base • Kreator 80% / Platform 20%</p>
+      <p style={{ fontSize: 12, color: "#98a2b3", margin: "0 0 10px" }}>Clanker v5 • {quoteLabel} • Kreator 80% / Platform 20%</p>
+      <select
+        style={{ ...box, marginBottom: 10 }}
+        value={p.chainKey ?? "base"}
+        onChange={(e) => p.setChainKey?.(e.target.value)}
+        aria-label="Pilih jaringan"
+      >
+        {SUPPORTED_CHAINS.map((c) => (
+          <option key={c.key} value={c.key}>
+            {c.label} ({c.quoteLabel})
+          </option>
+        ))}
+      </select>
       <nav style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 12 }}>
         {(["explore", "create", "claim"] as const).map((k) => (
           <button key={k} type="button" onClick={() => p.setView(k)} style={btn(p.view === k ? "#7c5cff" : "#151823")}>{k === "claim" ? "Rewards" : k === "create" ? "Create" : "Explore"}</button>
@@ -44,9 +61,19 @@ export default function LaunchUI(p: any) {
           </label>
           <input style={box} placeholder="Nama token" value={p.form.name} onChange={(e) => p.setForm({ ...p.form, name: e.target.value })} required />
           <input style={box} placeholder="Simbol (mis. NSR)" value={p.form.symbol} onChange={(e) => p.setForm({ ...p.form, symbol: e.target.value })} required />
+          <textarea
+            style={{ ...box, minHeight: 74, resize: "vertical" as const, fontFamily: "inherit" }}
+            maxLength={500}
+            placeholder="Deskripsi token (opsional)"
+            value={p.form.description ?? ""}
+            onChange={(e) => p.setForm({ ...p.form, description: e.target.value })}
+          />
+          <input style={box} placeholder="Link Website (opsional, mis. nusalaunch.xyz)" value={p.form.website ?? ""} onChange={(e) => p.setForm({ ...p.form, website: e.target.value })} />
+          <input style={box} placeholder="Link X / Twitter atau @username (opsional)" value={p.form.twitter ?? ""} onChange={(e) => p.setForm({ ...p.form, twitter: e.target.value })} />
+          <input style={box} placeholder="Link Telegram atau @grup (opsional)" value={p.form.telegram ?? ""} onChange={(e) => p.setForm({ ...p.form, telegram: e.target.value })} />
           <input style={box} type="number" min={1} max={10} placeholder="Pajak % (1-10)" value={p.form.fee} onChange={(e) => p.setForm({ ...p.form, fee: Math.min(10, Math.max(1, Number(e.target.value) || 1)) })} />
           <input style={box} type="number" step="any" min="0" placeholder="Dev buy awal ETH (opsional, mis. 0.01)" value={p.form.devBuy} onChange={(e) => p.setForm({ ...p.form, devBuy: e.target.value })} />
-          <button type="submit" disabled={p.busy || p.uploading} style={btn("#7c5cff")}>{p.busy ? "Memproses..." : "Deploy Clanker v5"}</button>
+          <button type="submit" disabled={p.busy || p.uploading} style={btn("#7c5cff")}>{p.busy ? "Memproses..." : `Deploy di ${chainLabel}`}</button>
         </form>
       )}
       {p.view === "claim" && (
@@ -55,7 +82,7 @@ export default function LaunchUI(p: any) {
           <input style={box} placeholder="Alamat penerima (0x...)" value={p.claim.recipient} onChange={(e) => p.setClaim({ ...p.claim, recipient: e.target.value })} required />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
             <button type="button" disabled={p.busy} onClick={p.onCheck} style={btn("#1f2432")}>Cek Saldo</button>
-            <button type="submit" disabled={p.busy} style={btn("#22c55e", "#052e16")}>Klaim WETH</button>
+            <button type="submit" disabled={p.busy} style={btn("#22c55e", "#052e16")}>Klaim Reward</button>
           </div>
         </form>
       )}
