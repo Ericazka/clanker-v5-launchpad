@@ -1,5 +1,7 @@
 "use client";
+import { useState } from "react";
 import { SUPPORTED_CHAINS } from "./chains";
+import TokenDetail, { CHAIN_BADGE, fmtPct, fmtUsd } from "./market";
 
 const BRAND = "NusaLaunch v5";
 const TOKEN_PAGE = "https://" + "www.clanker.world/clanker/";
@@ -8,6 +10,7 @@ const btn = (bg: string, color = "#fff") => ({ padding: "10px 12px", borderRadiu
 const short = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`;
 
 export default function LaunchUI(p: any) {
+  const [selectedToken, setSelectedToken] = useState<any | null>(null);
   const activeKey = p.chainKey ?? "base";
   const chainLabel = p.selectedChain?.label ?? "Base";
   const quoteLabel = p.selectedChain?.quoteLabel ?? "WETH Base";
@@ -23,17 +26,7 @@ export default function LaunchUI(p: any) {
         {SUPPORTED_CHAINS.map((c) => {
           const active = activeKey === c.key;
           return (
-            <button
-              key={c.key}
-              type="button"
-              onClick={() => p.onSelectChain?.(c.key)}
-              style={{
-                ...btn(active ? "#2b215a" : "#151823", active ? "#e9d5ff" : "#cbd5e1"),
-                border: active ? "1px solid #7c5cff" : "1px solid #262936",
-                fontSize: 12,
-                padding: "9px 8px",
-              }}
-            >
+            <button key={c.key} type="button" onClick={() => p.onSelectChain?.(c.key)} style={{ ...btn(active ? "#2b215a" : "#151823", active ? "#e9d5ff" : "#cbd5e1"), border: active ? "1px solid #7c5cff" : "1px solid #262936", fontSize: 12, padding: "9px 8px" }}>
               {c.label}
             </button>
           );
@@ -41,25 +34,44 @@ export default function LaunchUI(p: any) {
       </div>
       <nav style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 12 }}>
         {(["explore", "create", "claim"] as const).map((k) => (
-          <button key={k} type="button" onClick={() => p.setView(k)} style={btn(p.view === k ? "#7c5cff" : "#151823")}>{k === "claim" ? "Rewards" : k === "create" ? "Create" : "Explore"}</button>
+          <button key={k} type="button" onClick={() => { setSelectedToken(null); p.setView(k); }} style={btn(p.view === k ? "#7c5cff" : "#151823")}>
+            {k === "claim" ? "Rewards" : k === "create" ? "Create" : "Explore"}
+          </button>
         ))}
       </nav>
-      {p.view === "explore" && (
+      {p.view === "explore" && !selectedToken && (
         <div style={{ display: "grid", gap: 8 }}>
           <div style={{ display: "flex", gap: 6 }}>
-            <input style={box} placeholder="Cari token atau 0x..." value={p.query} onChange={(e) => p.setQuery(e.target.value)} />
+            <input style={box} placeholder="Cari token, @creator, atau 0x..." value={p.query} onChange={(e) => p.setQuery(e.target.value)} />
             <button type="button" onClick={p.reload} style={btn("#1f2432")}>Cari</button>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1.6fr 0.7fr 0.7fr 0.7fr", fontSize: 11, color: "#667085", padding: "0 8px" }}>
+            <span>Token</span><span style={{ textAlign: "right" }}>24j</span><span style={{ textAlign: "right" }}>Vol</span><span style={{ textAlign: "right" }}>MCap</span>
           </div>
           {p.tokens.map((t: any, i: number) => {
             const addr = t?.contract_address ?? t?.address ?? "";
+            const img = typeof t?.img_url === "string" && t.img_url.startsWith("http") ? t.img_url : "";
+            const badge = CHAIN_BADGE[Number(t?.chain_id ?? t?.chainId ?? 8453)]?.label ?? "Base";
+            const pct = fmtPct(t?.priceChange24h ?? t?.related?.market?.priceChange24h);
             return (
-              <div key={addr || i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#12151e", padding: 10, borderRadius: 10 }}>
-                <span style={{ fontSize: 13 }}>{t?.name ?? "Token"} ({t?.symbol ?? ""})</span>
-                {addr && <button type="button" onClick={() => p.pickToken(addr)} style={btn("#1f2432")}>Rewards</button>}
+              <div key={addr || i} onClick={() => addr && setSelectedToken(t)} style={{ display: "grid", gridTemplateColumns: "1.6fr 0.7fr 0.7fr 0.7fr", alignItems: "center", gap: 6, background: "#12151e", padding: 9, borderRadius: 10, border: "1px solid #1e2230", cursor: addr ? "pointer" : "default" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                  {img ? <img src={img} alt={t?.symbol ?? "tok"} style={{ width: 32, height: 32, borderRadius: 8, objectFit: "cover", flexShrink: 0 }} /> : <div style={{ width: 32, height: 32, borderRadius: 8, background: "#1f2432", display: "grid", placeItems: "center", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{(t?.symbol ?? "?").slice(0, 2)}</div>}
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t?.symbol ?? "TKN"} <span style={{ fontSize: 10, color: "#a78bfa", fontWeight: 600 }}>{badge} • V5</span></div>
+                    <div style={{ fontSize: 11, color: "#98a2b3", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t?.name ?? "Token"}</div>
+                  </div>
+                </div>
+                <span style={{ fontSize: 11, textAlign: "right", color: pct.color, fontWeight: 600 }}>{pct.text}</span>
+                <span style={{ fontSize: 11, textAlign: "right", color: "#cbd5e1" }}>{fmtUsd(t?.volume24h ?? t?.related?.market?.volume24h)}</span>
+                <span style={{ fontSize: 11, textAlign: "right", fontWeight: 700 }}>{fmtUsd(t?.marketCap ?? t?.related?.market?.marketCap)}</span>
               </div>
             );
           })}
         </div>
+      )}
+      {p.view === "explore" && selectedToken && (
+        <TokenDetail token={selectedToken} chainId={p.selectedChain?.chain?.id} quoteLabel={quoteLabel} onBack={() => setSelectedToken(null)} onRewards={(a: string) => p.pickToken(a)} />
       )}
       {p.view === "create" && (
         <form onSubmit={p.onDeploy} style={{ display: "grid", gap: 9, background: "#12151e", padding: 12, borderRadius: 12 }}>
@@ -70,13 +82,7 @@ export default function LaunchUI(p: any) {
           </label>
           <input style={box} placeholder="Nama token" value={p.form.name} onChange={(e) => p.setForm({ ...p.form, name: e.target.value })} required />
           <input style={box} placeholder="Simbol (mis. NSR)" value={p.form.symbol} onChange={(e) => p.setForm({ ...p.form, symbol: e.target.value })} required />
-          <textarea
-            style={{ ...box, minHeight: 74, resize: "vertical" as const, fontFamily: "inherit" }}
-            maxLength={500}
-            placeholder="Deskripsi token (opsional)"
-            value={p.form.description ?? ""}
-            onChange={(e) => p.setForm({ ...p.form, description: e.target.value })}
-          />
+          <textarea style={{ ...box, minHeight: 74, resize: "vertical" as const, fontFamily: "inherit" }} maxLength={500} placeholder="Deskripsi token (opsional)" value={p.form.description ?? ""} onChange={(e) => p.setForm({ ...p.form, description: e.target.value })} />
           <input style={box} placeholder="Link Website (opsional, mis. nusalaunch.xyz)" value={p.form.website ?? ""} onChange={(e) => p.setForm({ ...p.form, website: e.target.value })} />
           <input style={box} placeholder="Link X / Twitter atau @username (opsional)" value={p.form.twitter ?? ""} onChange={(e) => p.setForm({ ...p.form, twitter: e.target.value })} />
           <input style={box} placeholder="Link Telegram atau @grup (opsional)" value={p.form.telegram ?? ""} onChange={(e) => p.setForm({ ...p.form, telegram: e.target.value })} />
