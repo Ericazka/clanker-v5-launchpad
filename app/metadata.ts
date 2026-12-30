@@ -27,8 +27,16 @@ export function buildTokenMetadata(form: {
   if (twitterUrl) socialMediaUrls.push({ platform: "x", url: twitterUrl });
   if (telegramUrl) socialMediaUrls.push({ platform: "telegram", url: telegramUrl });
 
+  const description = form.description.trim();
+  if (!description && socialMediaUrls.length === 0) return null;
+
+  const payload = {
+    ...(description ? { description } : {}),
+    ...(socialMediaUrls.length ? { socialMediaUrls } : {}),
+  };
+
   return {
-    description: form.description.trim() || undefined,
-    socialMediaUrls: socialMediaUrls.length ? socialMediaUrls : undefined,
+    payload,
+    json: JSON.stringify(payload),
   };
 }
