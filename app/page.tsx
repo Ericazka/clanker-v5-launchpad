@@ -8,6 +8,7 @@ import LaunchUI from "./ui";
 
 const PLATFORM = "0x4c296b0c89c817d82c7b560ec813c3964316eb7d" as `0x${string}`;
 const TOKENS_API = "https://" + "www.clanker.world/api/tokens";
+const PROXIED_CHAINS = new Set([196, 5042, 99901, 4663]);
 
 export default function Home() {
   const [account, setAccount] = useState<`0x${string}` | null>(null);
@@ -37,8 +38,15 @@ export default function Home() {
   const selected = SUPPORTED_CHAINS.find((c) => c.key === chainKey) ?? SUPPORTED_CHAINS[0];
   const getEth = () => (window as unknown as { ethereum?: Parameters<typeof custom>[0] }).ethereum;
 
+  const getRpcUrl = (target = selected) => {
+    if (PROXIED_CHAINS.has(target.chain.id) && typeof window !== "undefined") {
+      return `${window.location.origin}/api/rpc?chainId=${target.chain.id}`;
+    }
+    return target.chain.rpcUrls.default.http[0];
+  };
+
   const sdk = (addr?: `0x${string}`, eth?: Parameters<typeof custom>[0], target = selected) => {
-    const rpcUrl = target.chain.rpcUrls.default.http[0];
+    const rpcUrl = getRpcUrl(target);
     return new Clanker({
       ...(addr && eth
         ? { wallet: createWalletClient({ account: addr, chain: target.chain, transport: custom(eth) }) as any }
